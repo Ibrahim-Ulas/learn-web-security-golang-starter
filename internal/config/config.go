@@ -50,6 +50,13 @@ func LoadAttackerLab(workingDirectory string) (AttackerLabConfig, error) {
 	return ParseAttackerLab(processEnvironment())
 }
 
+func loadENV(environment map[string]string, name string) (string, error) {
+	value := environment[name]
+	if value == "" {
+		return "", fmt.Errorf("missing required environment variable: %s", name)
+	}
+	return value, nil
+}
 func Parse(environment map[string]string, workingDirectory string) (Config, error) {
 	port, err := parseNonNegativeInteger(valueOrDefault(environment, "PORT", strconv.Itoa(defaultPort)), "PORT")
 	if err != nil {
@@ -77,9 +84,12 @@ func Parse(environment map[string]string, workingDirectory string) (Config, erro
 	if databasePath == "" {
 		databasePath = filepath.Join(workingDirectory, "data", defaultDatabaseFilename)
 	}
-
+	apiKey, err := loadENV(environment, "PAWPAL_API_KEY")
+	if err != nil {
+		return Config{}, err
+	}
 	return Config{
-		PawPalAPIKey:               "bs_test_pawpal_starter_key",
+		PawPalAPIKey:               apiKey,
 		AppOrigin:                  appOrigin,
 		Port:                       port,
 		DatabasePath:               databasePath,

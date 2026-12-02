@@ -1,7 +1,6 @@
 package cart
 
 import (
-	"math"
 	"net/http"
 	"strconv"
 
@@ -187,10 +186,11 @@ func makeItemViews(items []Item) []itemView {
 }
 
 func parseQuantity(value string, minimum int64) (int64, bool) {
-	parsed, err := strconv.ParseFloat(value, 64)
-	if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) || parsed != math.Trunc(parsed) {
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed < 0 || parsed > 99 {
 		return 0, false
 	}
+
 	quantity := int64(parsed)
 	return quantity, quantity >= minimum && quantity <= MaximumQuantity
 }

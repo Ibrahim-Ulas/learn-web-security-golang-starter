@@ -10,6 +10,7 @@ import (
 
 	"github.com/bootdotdev/learn-web-security/internal/accounts"
 	"github.com/bootdotdev/learn-web-security/internal/auth/mfa"
+	"github.com/bootdotdev/learn-web-security/internal/auth/passwords"
 	"github.com/bootdotdev/learn-web-security/internal/auth/sessions"
 	"github.com/bootdotdev/learn-web-security/internal/httpx"
 	"github.com/bootdotdev/learn-web-security/internal/logging"
@@ -64,6 +65,13 @@ func (handler *Handler) Page(responseWriter http.ResponseWriter, request *http.R
 	if err := handler.renderPage(responseWriter, http.StatusOK, current, ""); err != nil {
 		handler.internalError(responseWriter, request, err)
 	}
+	if err := handler.logger.Event("account_accessed", map[string]any{
+		"userId":    current.User.ID,
+		"email":     current.User.Email,
+		"expiresAt": formatTimestamp(current.Session.ExpiresAt),
+	}); err != nil {
+		handler.internalError(responseWriter, request, err)
+	}
 }
 
 func (handler *Handler) UpdateEmail(responseWriter http.ResponseWriter, request *http.Request) {
@@ -71,6 +79,24 @@ func (handler *Handler) UpdateEmail(responseWriter http.ResponseWriter, request 
 	if !ok || !handler.verifyCSRF(responseWriter, request, current.Session.CSRFToken) {
 		return
 	}
+
+	currentPassword, err := httpx.FormValue(request, "currentPassword")
+	if err != nil {
+		handler.internalError(responseWriter, request, err)
+		return
+	}
+
+	if currentPassword == "" {
+		httpx.RespondWithError(responseWriter, http.StatusForbidden, "Re-enter your current password to change your email.")
+		return
+	}
+
+	verified := passwords.Verify(currentPassword, current.User.PasswordHash)
+	if !verified {
+		httpx.RespondWithError(responseWriter, http.StatusForbidden, "Re-enter your current password to change your email.")
+		return
+	}
+
 	email, emailErr := httpx.FormValue(request, "email")
 	if emailErr != nil {
 		handler.errorPage(responseWriter, http.StatusBadRequest, "Invalid Request", "The submitted form is invalid.")
